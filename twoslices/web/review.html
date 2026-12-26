@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Two Slices · Surface review</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="row">
+  <svg viewBox="0 0 46 38" aria-hidden="true">
+    <path d="M2 12 Q11 8 17 11 T32 10 L44 4 M2 20 Q11 16 17 19 T32 18 L44 12 M2 28 Q11 24 17 27 T32 26 L44 20"/>
+  </svg>
+  <h1>Two Slices <span>Surface review</span></h1>
+ </div>
+ <div class="status" id="status"></div>
+</header>
+<div class="line">
+ <div class="row">
+   <label for="layer">Sheet</label>
+   <select id="layer"></select>
+   <span class="key"><i class="swatch"></i> Repaired</span>
+   <label class="key"><input type="checkbox" id="compare" checked><i class="swatch gold"></i> Independent</label>
+ </div>
+ <button id="peak" type="button">Inspect largest disagreement</button>
+</div>
+<div class="views">
+ <article>
+  <div class="line"><h2>XY section</h2><output id="xyinfo"></output></div>
+  <div class="viewport"><canvas id="xy" aria-label="CT with candidate traces"></canvas></div>
+  <p class="note">Drag across the trace to change the column.</p>
+ </article>
+ <article>
+  <div class="line"><h2 id="cuttitle">Longitudinal cut</h2><output id="cutinfo"></output></div>
+  <div class="viewport"><canvas id="long" aria-label="Longitudinal CT and traced path"></canvas></div>
+  <p class="note">Follow the full path between the two input curves.</p>
+ </article>
+ <article>
+  <div class="line"><h2>Surface relief</h2><label class="key"><input id="risk" type="checkbox">Mark shifts ≥ 4 vx</label></div>
+  <div class="viewport"><canvas id="map" aria-label="CT texture sampled along the repaired mesh"></canvas></div>
+  <p class="note">Click the surface to inspect the corresponding cuts.</p>
+ </article>
+</div>
+<div class="controls">
+ <label class="slider"><b>Section</b><input type="range" id="z" min="0" step="1"><output id="zout"></output></label>
+ <label class="slider"><b>Column</b><input type="range" id="u" step="1"><output id="uout"></output></label>
+</div>
+<p class="line"><span id="xyz" aria-live="polite" class="metric"></span><span id="shift" class="metric"></span></p>
+<footer>Both cuts use scan voxels. The relief shows local variation in CT intensity averaged over five samples along each normal. Shifts measure changes when paths share information or the sheets are separated. The dashed line shows the independent path before those steps and the slope fit. Even a smooth trace can follow a neighboring sheet. Check the CT before adopting a patch.</footer>
+</main>
+<script>
+'use strict';
+const data=/*DATA*/;
+/*CANVAS*/
+const n=data.n,w=data.w,h=data.h;
+const [oz,oy,ox]=data.origin;
+let sheet,depth,baseline,signal,diff;
+const trans=axisX?'Y':'X';
+const along=axisX?'X':'Y';
+$('cuttitle').textContent=along+'Z section';
+$('z').max=n-1;
+$('z').value=Math.floor(n/2);
+$('status').textContent='Local CT  ·  '+w+' × '+h+' × '+n+' voxels';
+data.sheets.forEach((s,i)=>$('layer').add(new Option(s.name,i)));
+function choose(){
+  sheet=data.sheets[Number($('layer').value)];
+  depth=new Float32Array(unpack(sheet.depth).buffer);
+  baseline=new Float32Array(unpack(sheet.independent).buffer);
+  signal=unpack(sheet.signal);diff=new Float32Array(unpack(sheet.diff).buffer);
+  $('u').min=sheet.start;$('u').max=sheet.start+sheet.width-1;
+  $('u').value=sheet.start+Math.floor(sheet.width/2);
+  draw();
+}
+function draw(){
+  const z=Number($('z').value),u=Number($('u').value);
+  const j=u-sheet.start,m=sheet.width,idx=z*m+j;
+  const [x,y]=xy(u,depth[idx]);
+  const comparison=$('compare').checked;
+  const section=paint('xy',w,h,(x,y)=>image[(z*h+y)*w+x]);
+  const pathXY=arr=>Array.from({length:m},(_,k)=>xy(sheet.start+k,arr[z*m+k]));
+  if(comparison)section.path(pathXY(baseline),gold,2.4,true);
+  section.path(pathXY(depth),mint,1.9);
+  section.dot([x,y],mint);
+  const size=axisX?w:h;
+  const cut=paint('long',size,n,(d,t)=>{
+    const [px,py]=xy(u,d);
+    return image[(t*h+py)*w+px];
+  });
+  const pathLong=arr=>Array.from({length:n},(_,t)=>[arr[t*m+j],t]);
+  cut.path([[0,z],[size-1,z]],'#ffffff99',1,true);
+  if(comparison)cut.path(pathLong(baseline),gold,2.4,true);
+  cut.path(pathLong(depth),mint,1.9);
+  cut.dot([depth[idx],z],mint);
+  const mark=$('risk').checked;
+  const relief=paint('map',m,n,(x,y)=>{
+    const k=y*m+x,t=signal[k];
+    return mark&&diff[k]>=4?[230,40+.25*t,30+.3*t]:t;
+  });
+  relief.path([[j,0],[j,n-1]],mint,1.1,true);
+  relief.path([[0,z],[m-1,z]],mint,1.1,true);
+  relief.dot([j,z],mint,4.2);
+  $('xyinfo').value='Z '+(z+oz);
+  $('cutinfo').value=trans+' '+(u+(axisX?oy:ox));
+  $('zout').value=z+oz;$('uout').value=u+(axisX?oy:ox);
+  $('xyz').textContent='Global XYZ   '+(x+ox).toFixed(2)+'   '+(y+oy).toFixed(2)+'   '+(z+oz);
+  $('shift').textContent='Review shift '+diff[idx].toFixed(2)+' vx   ·   Independent gap '+Math.abs(depth[idx]-baseline[idx]).toFixed(2)+' vx';
+}
+$('layer').onchange=choose;
+for(const id of ['u','z','risk','compare'])$(id).oninput=draw;
+$('peak').onclick=()=>{
+  $('z').value=Math.floor(sheet.peak/sheet.width);
+  $('u').value=sheet.start+sheet.peak%sheet.width;
+  $('risk').checked=true;draw();
+};
+connect('xy',e=>{const p=where(e,w,h);$('u').value=p[axisX?1:0];draw()});
+connect('long',e=>{$('z').value=where(e,axisX?w:h,n)[1];draw()});
+connect('map',e=>{
+  const [u,z]=where(e,sheet.width,n);$('z').value=z;$('u').value=sheet.start+u;draw();
+});
+choose();
+</script>
+</body>
+</html>

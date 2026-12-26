@@ -1,0 +1,102 @@
+{
+  "axis": "y",
+  "label": 37,
+  "start": 0,
+  "stop": 367,
+  "cubes": [
+    "10192_04304_03024",
+    "10192_04304_03280"
+  ],
+  "vertices": 70831,
+  "full": {
+    "independent": {
+      "total": 70097,
+      "visible": 69944,
+      "hit": 68392,
+      "wrong": 41,
+      "hit_all": 68392,
+      "wrong_all": 50,
+      "outside": 0,
+      "columns": 367,
+      "sustained": 2
+    },
+    "two_slices": {
+      "total": 70097,
+      "visible": 69944,
+      "hit": 68765,
+      "wrong": 2,
+      "hit_all": 68765,
+      "wrong_all": 13,
+      "outside": 0,
+      "columns": 367,
+      "sustained": 0
+    }
+  },
+  "paired": {
+    "independent": {
+      "total": 17480,
+      "visible": 17438,
+      "hit": 17049,
+      "wrong": 12,
+      "hit_all": 17049,
+      "wrong_all": 15,
+      "outside": 0,
+      "columns": 184,
+      "sustained": 0
+    },
+    "two_slices": {
+      "total": 17480,
+      "visible": 17438,
+      "hit": 17141,
+      "wrong": 0,
+      "hit_all": 17141,
+      "wrong_all": 4,
+      "outside": 0,
+      "columns": 184,
+      "sustained": 0
+    },
+    "rectobridge": {
+      "total": 17480,
+      "visible": 17438,
+      "hit": 15354,
+      "wrong": 0,
+      "hit_all": 15362,
+      "wrong_all": 0,
+      "outside": 27,
+      "columns": 184,
+      "sustained": 0
+    },
+    "rectobridge_trace": {
+      "total": 17480,
+      "visible": 17438,
+      "hit": 16284,
+      "wrong": 36,
+      "hit_all": 16292,
+      "wrong_all": 36,
+      "outside": 37,
+      "columns": 184,
+      "sustained": 1
+    }
+  },
+  "seam": {
+    "independent": {
+      "visible": 3056,
+      "total": 3056,
+      "hit": 3049,
+      "wrong": 0,
+      "largest_depth_step_at_seam": 1.8172760009765625
+    },
+    "two_slices": {
+      "visible": 3056,
+      "total": 3056,
+      "hit": 3056,
+      "wrong": 0,
+      "largest_depth_step_at_seam": 0.4884490966796875
+    }
+  },
+  "origin_zyx": [
+    10224,
+    4304,
+    3024
+  ]
+}

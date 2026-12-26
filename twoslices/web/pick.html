@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Two Slices · Mark two sections</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="row">
+  <svg viewBox="0 0 46 38" aria-hidden="true">
+    <path d="M2 12 Q11 8 17 11 T32 10 L44 4 M2 20 Q11 16 17 19 T32 18 L44 12 M2 28 Q11 24 17 27 T32 26 L44 20"/>
+  </svg>
+  <h1>Two Slices <span>Mark two sections</span></h1>
+ </div>
+ <div class="status" id="status"></div>
+</header>
+<div class="line">
+ <div class="row"><label for="sheet">Active sheet</label>
+  <select id="sheet"></select>
+  <button id="more" type="button">Add sheet</button>
+  <button id="remove" type="button">Remove sheet</button>
+ </div>
+ <div class="row">
+  <button id="undo" type="button">Undo point</button>
+  <button id="save" type="button" class="primary">Save anchors.json</button>
+ </div>
+</div>
+<p id="hint"></p>
+<div class="views two">
+ <article>
+  <div class="line"><h2 id="title0">First section</h2><output id="count0"></output></div>
+  <div class="viewport"><canvas id="front" aria-label="Mark the first curve"></canvas></div>
+ </article>
+ <article>
+  <div class="line"><h2 id="title1">Last section</h2><output id="count1"></output></div>
+  <div class="viewport"><canvas id="back" aria-label="Mark the second curve"></canvas></div>
+ </article>
+</div>
+<p id="message" role="status"></p>
+<details><summary>Preview the local input file</summary>
+ <pre id="json" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+</details>
+<footer>Use the same physical sheet in both planes. Place more points near bends. Keep overlapping sheets in the same order. Only the common span is reconstructed. Saving creates a JSON file with coordinates. Reloading the page clears the marks.</footer>
+</main>
+<script>
+'use strict';
+const data=/*DATA*/;
+/*CANVAS*/
+const w=data.w,h=data.h;
+const ids=['front','back'];
+let group=[],active=0,serial=0;
+$('hint').textContent='Click at least two points per section, moving '+(axisX?'top to bottom':'left to right')+' along the sheet. Click in the same '+(axisX?'row':'column')+' to replace a point.';
+$('status').textContent='Voxel depth along '+data.axis.toUpperCase()+'  ·  '+w+' × '+h;
+for(const k of [0,1])$('title'+k).textContent='Z '+(data.z[k]+data.origin[0]);
+function sorted(i,key){
+  return Array.from(group[i][key].entries()).sort((a,b)=>a[0]-b[0]);
+}
+function exported(){
+  return {axis:data.axis,z:data.z,origin_zyx:data.origin,sheets:group.map((x,i)=>({
+    name:x.name,front:sorted(i,'front'),back:sorted(i,'back')
+  }))};
+}
+function redraw(){
+  $('sheet').replaceChildren(...group.map((s,i)=>new Option(s.name,i)));
+  $('sheet').value=active;
+  for(const [k,id] of ids.entries()){
+    const plane=paint(id,w,h,(x,y)=>image[(k*h+y)*w+x]);
+    for(let i=0;i<group.length;i++){
+      const pts=sorted(i,id).map(([u,d])=>xy(u,d));
+      const col=i===active?mint:gold;
+      plane.path(pts,col,1.8,i!==active);
+      for(const p of pts)plane.dot(p,col,i===active?4:2);
+    }
+    $('count'+k).value=group[active][id].size+' points';
+  }
+  const job=exported();
+  let error='';
+  for(const s of job.sheets){
+    if(s.front.length<2||s.back.length<2){error=s.name+' needs at least two points on each section.';break}
+    const first=Math.max(s.front[0][0],s.back[0][0]);
+    const end=Math.min(s.front.at(-1)[0],s.back.at(-1)[0]);
+    if(first>=end){error=s.name+' needs two or more columns of overlap.';break}
+  }
+  $('save').disabled=!!error;
+  $('more').disabled=!!error;
+  $('remove').disabled=group.length===1;
+  $('undo').disabled=group[active].undo.length===0;
+  $('message').textContent=error||'Ready to save '+group.length+' sheet(s). Check both sections before tracing.';
+  $('message').className=error?'note':'mint';
+  $('json').textContent=JSON.stringify(job,null,2);
+}
+function add(){
+  group.push({name:'Sheet '+(++serial),front:new Map(),back:new Map(),undo:[]});
+  active=group.length-1;redraw();
+}
+for(const id of ids)$(id).onclick=event=>{
+  const [x,y]=where(event,w,h);
+  const [u,d]=axisX?[y,x]:[x,y];
+  const s=group[active];
+  s.undo.push([id,u,s[id].get(u)]);
+  s[id].set(u,d);redraw();
+};
+$('undo').onclick=()=>{
+  const s=group[active];
+  if(!s.undo.length)return;
+  const [id,u,d]=s.undo.pop();
+  if(d===undefined)s[id].delete(u);else s[id].set(u,d);
+  redraw();
+};
+$('sheet').onchange=()=>{active=Number($('sheet').value);redraw()};
+$('more').onclick=add;
+$('remove').onclick=()=>{
+  if(group.length>1&&confirm('Remove the active sheet and its points?')){
+    group.splice(active,1);active=0;redraw();
+  }
+};
+$('save').onclick=()=>{
+  const a=document.createElement('a');
+  const url=URL.createObjectURL(new Blob([JSON.stringify(exported(),null,2)],{type:'application/json'}));
+  a.href=url;a.download='anchors.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+};
+add();
+</script>
+</body>
+</html>
